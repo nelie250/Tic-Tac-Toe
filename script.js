@@ -1,14 +1,26 @@
-const Player = (name, marker) => {
-  return { name, marker };
-};
+let btn = document.querySelector('#startBtn');
+let gameOver = false;
+
+btn.addEventListener('click', () => {
+  playGame();
+  btn.style.display = 'none';
+});
+
+document.getElementById('restartBtn').addEventListener('click', () => {
+  Gameboard.reset();
+  GameController.reset();
+  document.getElementById('message').textContent = "";
+  gameOver = false;
+  playGame();
+});
+
+const Player = (name, marker) => ({ name, marker });
 
 const Gameboard = (() => {
-  let board = [" ", " ", " ", " ", " ", " ", " ", " ", " "];
+  let board = [" "," "," "," "," "," "," "," "," "];
 
-  const getBoard = () => board;
-  const reset = () => {
-    board = [" ", " ", " ", " ", " ", " ", " ", " ", " "];
-  };
+  const getBoard = () => board.slice();
+  const reset = () => { board = [" "," "," "," "," "," "," "," "," "]; };
   const setCell = (index, marker) => {
     if (board[index] === " ") {
       board[index] = marker;
@@ -16,18 +28,32 @@ const Gameboard = (() => {
     }
     return false;
   };
-  const isFull = () => board.every(cell => cell !== " ");
-  const print = () => {
-    console.clear();
-    console.log(`
-     ${board[0]} | ${board[1]} | ${board[2]}
-    ---+---+---git 
-     ${board[3]} | ${board[4]} | ${board[5]}
-    ---+---+---
-     ${board[6]} | ${board[7]} | ${board[8]}
-    `);
-  };
+  const isFull = () => board.every(c => c !== " ");
 
+  const print = () => {
+    const gridContainer = document.querySelector('.grid-container');
+    gridContainer.innerHTML = "";
+
+    board.forEach((cell, index) => {
+      const spaceDiv = document.createElement('div');
+      spaceDiv.classList.add('grid');
+      spaceDiv.textContent = cell;
+
+      spaceDiv.addEventListener('click', () => {
+        if (gameOver) return;
+
+        const currentMarker = GameController.getCurrentPlayer().marker;
+        const result = GameController.playRound(index); 
+        if (result.moved) {
+          spaceDiv.textContent = currentMarker;
+        }
+        if (result.win || result.draw) {
+          gameOver = true; 
+        }
+      });
+      gridContainer.append(spaceDiv);
+    });
+  };
   return { getBoard, reset, setCell, isFull, print };
 })();
 
@@ -37,65 +63,55 @@ const GameController = (() => {
   let currentPlayer = player1;
 
   const winningCombos = [
-    [0, 1, 2], [3, 4, 5], [6, 7, 8],
-    [0, 3, 6], [1, 4, 7], [2, 5, 8],
-    [0, 4, 8], [2, 4, 6]
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
   ];
 
   const switchPlayer = () => {
     currentPlayer = currentPlayer === player1 ? player2 : player1;
   };
+
   const getCurrentPlayer = () => currentPlayer;
+
   const checkWinner = () => {
-    const board = Gameboard.getBoard();
-    for (const combo of winningCombos) {
-      const [a, b, c] = combo;
-      if (board[a] !== " " && board[a] === board[b] && board[a] === board[c]) {
-        return board[a];
+    const b = Gameboard.getBoard();
+    for (const [a, b2, c] of winningCombos) {
+      if (b[a] !== " " && b[a] === b[b2] && b[a] === b[c]) {
+        return { marker: b[a], combo: [a, b2, c] };
       }
     }
     return null;
   };
+
   const playRound = (position) => {
-    if (Gameboard.setCell(position, currentPlayer.marker)) {
-      const winner = checkWinner();
-      if (winner) {
-        Gameboard.print();
-        alert(` ${currentPlayer.name} wins!`);
-        return true;
-      }
-      if (Gameboard.isFull()) {
-        Gameboard.print();
-        alert("It's a draw!");
-        return true;
-      }
-      switchPlayer();
-    } else {
-      alert("Invalid move.");
+  
+    if (!Gameboard.setCell(position, currentPlayer.marker)) {
+      return { moved: false };
     }
-    return false;
+
+    const message = document.getElementById('message');
+    const win = checkWinner();
+
+    if (win) {
+      message.textContent = `${currentPlayer.name} wins!`;
+      return { moved: true, win: true, combo: win.combo };
+    }
+
+    if (Gameboard.isFull()) {
+      message.textContent = "It's a draw!";
+      return { moved: true, draw: true };
+    }
+
+    switchPlayer();
+    return { moved: true };
   };
 
-  return { getCurrentPlayer, playRound };
+  const reset = () => { currentPlayer = player1; };
+
+  return { getCurrentPlayer, playRound, reset };
 })();
 
 function playGame() {
-  Gameboard.reset();
-  while (true) {
-    Gameboard.print();
-    const input = prompt(`${GameController.getCurrentPlayer().name}, enter position (1-9):\n\n1|2|3\n4|5|6\n7|8|9`);
-    if (input === null) {
-      alert("Game cancelled.");
-      return;
-    }
-    const pos = parseInt(input, 10) - 1;
-    if (Number.isNaN(pos) || pos < 0 || pos > 8) {
-      alert("Please enter a number 1-9.");
-      continue;
-    }
-    const gameOver = GameController.playRound(pos);
-    if (gameOver) return;
-  }
+  Gameboard.print();
 }
-
-playGame();
